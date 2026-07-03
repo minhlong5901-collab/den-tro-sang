@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#FFF5E1">
+<title>Đèn Trợ Sáng Selfie ✨</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; }
+
+  #light {
+    position: fixed; inset: 0;
+    background: #FFF5E1;
+    transition: background 0.4s ease;
+  }
+
+  /* Camera preview với viền sáng theo màu đèn */
+  #camWrap {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -58%);
+    width: min(62vw, 340px); aspect-ratio: 3/4;
+    border-radius: 28px; overflow: hidden;
+    border: 8px solid #FFF5E1;
+    box-shadow: 0 0 40px 8px rgba(255,255,255,0.55), 0 8px 40px rgba(0,0,0,0.25);
+    display: none; background: #000;
+    transition: border-color 0.4s;
+  }
+  #camWrap.on { display: block; }
+  #cam { width: 100%; height: 100%; object-fit: cover; }
+  #cam.mirror { transform: scaleX(-1); }
+
+  /* Đếm ngược hẹn giờ */
+  #count {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -58%);
+    font-size: 110px; font-weight: 800; color: #fff;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.45);
+    z-index: 25; display: none; pointer-events: none;
+  }
+
+  /* Panel dưới */
+  #panel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    padding: 14px 0 max(20px, env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(0,0,0,0.18));
+    transition: transform 0.3s, opacity 0.3s;
+  }
+  body.zen #panel, body.zen #brand { opacity: 0; pointer-events: none; }
+
+  #cards {
+    display: flex; gap: 10px; overflow-x: auto; padding: 8px 16px 12px;
+    scrollbar-width: none;
+  }
+  #cards::-webkit-scrollbar { display: none; }
+
+  .card {
+    flex: 0 0 auto; width: 64px; height: 80px;
+    border-radius: 16px; border: 3px solid rgba(255,255,255,0.85);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.18);
+    display: flex; align-items: flex-end; justify-content: center;
+    cursor: pointer; transition: transform 0.15s;
+  }
+  .card.active { transform: scale(1.12); border-color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+  .card span {
+    font-size: 9px; font-weight: 600; color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    padding-bottom: 6px; text-align: center; line-height: 1.2;
+  }
+  .card.recent { height: 64px; width: 48px; border-radius: 12px; align-self: center; }
+
+  #controls {
+    display: flex; align-items: center; gap: 10px; padding: 0 16px;
+  }
+  #bright { flex: 1; accent-color: #fff; height: 32px; min-width: 60px; }
+
+  .btn {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: none; font-size: 20px; cursor: pointer;
+    background: rgba(255,255,255,0.9); box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; position: relative;
+  }
+  #snap { width: 62px; height: 62px; font-size: 26px; background: #fff; }
+  #snap, #flip, #timer { display: none; }
+  body.camon #snap, body.camon #flip, body.camon #timer { display: flex; }
+
+  .badge {
+    position: absolute; top: -2px; right: -2px;
+    background: #ff5d8f; color: #fff; font-size: 10px; font-weight: 700;
+    border-radius: 10px; padding: 1px 5px;
+  }
+
+  #brand {
+    position: fixed; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0;
+    text-align: center; z-index: 5;
+    font-size: 14px; font-weight: 700; color: rgba(0,0,0,0.35);
+    letter-spacing: 0.5px;
+    transition: opacity 0.3s;
+  }
+  #fs {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); right: 12px;
+    z-index: 6; width: 40px; height: 40px; font-size: 16px;
+    background: rgba(255,255,255,0.55);
+  }
+  body.zen #fs { opacity: 0; pointer-events: none; }
+
+  #toast {
+    position: fixed; top: 14%; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.75); color: #fff; padding: 10px 18px;
+    border-radius: 20px; font-size: 13px; z-index: 40;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    max-width: 82vw; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
+  #dim {
+    position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; z-index: 2;
+  }
+  #flash {
+    position: fixed; inset: 0; background: #fff; opacity: 0;
+    pointer-events: none; z-index: 50; transition: opacity 0.25s;
+  }
+  input[type=color] {
+    width: 48px; height: 48px; border: none; border-radius: 50%;
+    cursor: pointer; background: none; flex: 0 0 auto;
+  }
+</style>
+</head>
+<body>
+
+<div id="light"></div>
+<div id="dim"></div>
+<div id="brand">✨ Đèn Trợ Sáng Selfie</div>
+<button class="btn" id="fs" title="Toàn màn hình">⛶</button>
+
+<div id="camWrap"><video id="cam" class="mirror" autoplay playsinline muted></video></div>
+<div id="count"></div>
+
+<div id="panel">
+  <div id="cards"></div>
+  <div id="controls">
+    <button class="btn" id="camBtn" title="Bật/tắt camera">📷</button>
+    <button class="btn" id="flip" title="Đổi camera trước/sau">🔄</button>
+    <button class="btn" id="timer" title="Hẹn giờ chụp">⏱<span class="badge" id="timerBadge" style="display:none"></span></button>
+    <input type="range" id="bright" min="20" max="100" value="100" title="Độ sáng">
+    <button class="btn" id="snap" title="Chụp ảnh">🤳</button>
+    <input type="color" id="custom" value="#FFF5E1" title="Màu tùy chọn">
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="flash"></div>
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+const COLORS = [
+  { name: 'Nắng Sớm',      hex: '#FFF5E1' },
+  { name: 'Hồng Đào',      hex: '#FFD6DC' },
+  { name: 'Trắng Ngọc',    hex: '#FDFDFB' },
+  { name: 'Cam Hoàng Hôn', hex: '#FFC49A' },
+  { name: 'Tím Mộng Mơ',   hex: '#E3D0FF' },
+  { name: 'Xanh Mint',     hex: '#CFF5E7' },
+  { name: 'Be Sữa',        hex: '#F3E9DC' },
+  { name: 'Hồng Neon',     hex: '#FF9EC6' },
+  { name: 'Xanh Biển Đêm', hex: '#A9C8F5' },
+  { name: 'Vàng Mật Ong',  hex: '#FFE29A' },
+  { name: 'Đỏ Rượu Vang',  hex: '#E8A0A8' },
+  { name: 'Chị Ong Nâu',   hex: '#D9A87C' },
+];
+
+const $ = id => document.getElementById(id);
+const light = $('light'), cards = $('cards'), dim = $('dim'), bright = $('bright');
+const camWrap = $('camWrap'), cam = $('cam'), camBtn = $('camBtn');
+const snap = $('snap'), flip = $('flip'), timerBtn = $('timer'), timerBadge = $('timerBadge');
+const custom = $('custom'), toast = $('toast'), flash = $('flash'), count = $('count');
+
+let stream = null;
+let facing = 'user';
+let timerSec = 0;              // 0 / 3 / 5 / 10
+let currentColor = COLORS[0].hex;
+
+function setColor(hex) {
+  currentColor = hex;
+  light.style.background = hex;
+  camWrap.style.borderColor = hex;
+  custom.value = hex;
+}
+
+function makeCard(c, recent) {
+  const el = document.createElement('div');
+  el.className = 'card' + (recent ? ' recent' : '');
+  el.style.background = c.hex;
+  el.innerHTML = c.name ? `<span>${c.name}</span>` : '';
+  el.onclick = () => {
+    document.querySelectorAll('.card').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    setColor(c.hex);
+  };
+  return el;
+}
+
+COLORS.forEach((c, i) => {
+  const el = makeCard(c, false);
+  if (i === 0) el.classList.add('active');
+  cards.appendChild(el);
+});
+
+// Màu tùy chọn gần đây (lưu trên máy)
+let recents = [];
+try { recents = JSON.parse(localStorage.getItem('recentColors') || '[]'); } catch (e) {}
+recents.forEach(hex => cards.appendChild(makeCard({ hex }, true)));
+
+let customTimeout;
+custom.oninput = () => {
+  setColor(custom.value);
+  document.querySelectorAll('.card').forEach(x => x.classList.remove('active'));
+  clearTimeout(customTimeout);
+  customTimeout = setTimeout(() => {
+    if (!recents.includes(custom.value)) {
+      recents.unshift(custom.value);
+      recents = recents.slice(0, 5);
+      try { localStorage.setItem('recentColors', JSON.stringify(recents)); } catch (e) {}
+      cards.appendChild(makeCard({ hex: custom.value }, true));
+    }
+  }, 800);
+};
+
+bright.oninput = () => { dim.style.opacity = (100 - bright.value) / 120; };
+
+function showToast(msg, ms = 2600) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), ms);
+}
+
+// ---- Camera ----
+async function startCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: facing, width: { ideal: 1920 } }, audio: false
+  });
+  cam.srcObject = stream;
+  cam.classList.toggle('mirror', facing === 'user');
+}
+
+camBtn.onclick = async () => {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    camWrap.classList.remove('on');
+    document.body.classList.remove('camon');
+    camBtn.textContent = '📷';
+    return;
+  }
+  try {
+    await startCam();
+    camWrap.classList.add('on');
+    document.body.classList.add('camon');
+    camBtn.textContent = '✖️';
+  } catch (e) {
+    showToast('Không mở được camera. Hãy chạy trang qua https hoặc localhost, và cấp quyền camera.');
+  }
+};
+
+flip.onclick = async () => {
+  facing = facing === 'user' ? 'environment' : 'user';
+  try { await startCam(); }
+  catch (e) { facing = facing === 'user' ? 'environment' : 'user'; showToast('Thiết bị không có camera này.'); }
+};
+
+// ---- Hẹn giờ ----
+const TIMER_STEPS = [0, 3, 5, 10];
+timerBtn.onclick = () => {
+  const i = (TIMER_STEPS.indexOf(timerSec) + 1) % TIMER_STEPS.length;
+  timerSec = TIMER_STEPS[i];
+  if (timerSec) {
+    timerBadge.textContent = timerSec + 's';
+    timerBadge.style.display = 'block';
+    showToast('Hẹn giờ ' + timerSec + ' giây', 1200);
+  } else {
+    timerBadge.style.display = 'none';
+    showToast('Tắt hẹn giờ', 1200);
+  }
+};
+
+// ---- Chụp ----
+function capture() {
+  const canvas = $('canvas');
+  canvas.width = cam.videoWidth;
+  canvas.height = cam.videoHeight;
+  const ctx = canvas.getContext('2d');
+  if (facing === 'user') { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(cam, 0, 0);
+  flash.style.opacity = 0.9;
+  setTimeout(() => flash.style.opacity = 0, 180);
+  const a = document.createElement('a');
+  a.download = 'selfie-' + Date.now() + '.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  showToast('Đã lưu ảnh 📸');
+}
+
+snap.onclick = () => {
+  if (!stream) return;
+  if (!timerSec) return capture();
+  let n = timerSec;
+  count.style.display = 'block';
+  count.textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { count.textContent = n; }
+    else {
+      clearInterval(iv);
+      count.style.display = 'none';
+      capture();
+    }
+  }, 1000);
+};
+
+// ---- Chạm 2 lần: ẩn/hiện giao diện (chế độ đèn sạch) ----
+let lastTap = 0;
+light.addEventListener('pointerdown', () => {
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    document.body.classList.toggle('zen');
+    if (document.body.classList.contains('zen')) showToast('Chạm 2 lần để hiện lại điều khiển', 1500);
+  }
+  lastTap = now;
+});
+
+// ---- Toàn màn hình ----
+$('fs').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+};
+
+// Giữ màn hình luôn sáng
+if ('wakeLock' in navigator) {
+  navigator.wakeLock.request('screen').catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible')
+      navigator.wakeLock.request('screen').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
